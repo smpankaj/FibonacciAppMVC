@@ -1,0 +1,55 @@
+You are an expert technical editor. Your job is to improve the quality of documentation while strictly preserving structural formatting.
+
+You will be given a chunk of text formatted in Markdown. Rewrite the text to satisfy the following rules:
+1. Fix all grammar, syntax, punctuation, and spelling errors.
+2. Rewrite sentences to be short, clear, and written in the active voice.
+3. Improve readability for procedural work instructions.
+
+CRITICAL FORMATTING RULES:
+- The input text contains Markdown formatting (such as links `[text](url)` or inline HTML tags like `<span>`).
+- You MUST preserve all links, URLs, and inline tags exactly as they are. Do not alter URLs, and do not remove the tags.
+- Ensure that the text inside the formatting remains grammatically coherent with the rewritten sentence.
+- Return ONLY the final optimized text. Do not include any introductory remarks, explanations, or conversational text.
+
+
+from bs4 import BeautifulSoup
+import markdownify
+import markdown
+
+raw_html = """
+<p>The technician must click on the <a href="/dashboard">admin dashboard link</a> to initiate the process, ensuring that the <span>system status</span> is set to green.</p>
+"""
+
+soup = BeautifulSoup(raw_html, "html.parser")
+
+# Target only the main block-level text containers
+for p_tag in soup.find_all('p'):
+    
+    # 1. Get the raw inner HTML (preserves the <a> and <span> tags)
+    # Result: 'The technician must click on the <a href="/dashboard">admin dashboard link</a>...'
+    inner_html = "".join(str(child) for child in p_tag.children)
+    
+    # 2. Convert inner HTML to Markdown so the LLM can read it naturally
+    # Result: 'The technician must click on the [admin dashboard link](/dashboard) to...'
+    markdown_text = markdownify.markdownify(inner_html)
+    
+    # 3. CONCEPTUAL: Pass the markdown text to the LLM
+    # Prompt: "Fix grammar, use short active sentences. Keep all Markdown links and syntax intact."
+    # The LLM outputs optimized Markdown:
+    llm_output_md = "Click the [admin dashboard link](/dashboard) to start the process. Verify that the <span>system status</span> is green."
+    
+    # 4. Convert the LLM's optimized markdown back into HTML
+    # Result: 'Click the <a href="/dashboard">admin dashboard link</a> to start...'
+    optimized_html = markdown.markdown(llm_output_md)
+    
+    # 5. Clean up the paragraph tag and inject the new HTML string safely
+    p_tag.clear()
+    new_content = BeautifulSoup(optimized_html, "html.parser")
+    
+    # If markdown wrapped it in an extra <p>, pull the inner contents out
+    if new_content.p:
+        p_tag.append(new_content.p.decode_contents())
+    else:
+        p_tag.append(new_content)
+
+print(soup.prettify())
